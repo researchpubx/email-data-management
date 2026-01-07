@@ -1,6 +1,3 @@
-// Prisma Schema for Email Data Management System
-// Database: MySQL (Local)
-
 generator client {
   provider = "prisma-client-js"
 }
@@ -10,70 +7,62 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-/// Brand model stores brand information (dynamic)
-model Brand {
-  id        String   @id @default(cuid())
-  name      String   @unique
-  code      String   @unique // Short code for the brand (e.g., GMX, CM)
-  status    Status   @default(ACTIVE)
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
+model brands {
+  id         String        @id @db.Char(36)
+  name       String        @unique(map: "uk_brands_name") @db.VarChar(150)
+  code       String        @unique(map: "uk_brands_code") @db.VarChar(50)
+  status     brands_status @default(ACTIVE)
+  created_at DateTime      @default(now()) @db.Timestamp(0)
+  updated_at DateTime      @default(now()) @db.Timestamp(0)
+  journals   journals[]
 
-  // Relations
-  journals Journal[]
-
-  @@index([status])
-  @@index([createdAt])
-  @@map("brands")
+  @@index([created_at], map: "idx_brands_created_at")
+  @@index([status], map: "idx_brands_status")
 }
 
-/// Journal model stores metadata for academic journals
-model Journal {
-  id        String   @id @default(cuid())
-  name      String
-  issn      String?
-  subject   String?
-  frequency String?
-  status    Status   @default(ACTIVE)
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
+model email_contacts {
+  id            String   @id @db.Char(36)
+  name          String   @db.VarChar(150)
+  email         String
+  phone         String?  @db.VarChar(30)
+  article_title String?  @db.Text
+  year          Int?
+  journal_id    String   @db.Char(36)
+  created_at    DateTime @default(now()) @db.Timestamp(0)
+  updated_at    DateTime @default(now()) @db.Timestamp(0)
+  journals      journals @relation(fields: [journal_id], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "fk_email_contacts_journal")
 
-  // Relations
-  brand     Brand          @relation(fields: [brandId], references: [id], onDelete: Cascade)
-  brandId   String         @map("brand_id")
-  contacts  EmailContact[]
-
-  @@index([brandId])
-  @@index([status])
-  @@index([createdAt])
-  @@map("journals")
+  @@unique([email, journal_id], map: "uk_email_journal")
+  @@index([created_at], map: "idx_email_contacts_created_at")
+  @@index([email], map: "idx_email_contacts_email")
+  @@index([journal_id], map: "idx_email_contacts_journal_id")
+  @@index([year], map: "idx_email_contacts_year")
 }
 
-/// EmailContact model stores collected email data
-model EmailContact {
-  id           String   @id @default(cuid())
-  name         String
-  email        String   // Email is unique per journal (see @@unique below)
-  phone        String?
-  articleTitle String?  @map("article_title") @db.Text
-  year         Int?     // Year of data collection
-  createdAt    DateTime @default(now()) @map("created_at")
-  updatedAt    DateTime @updatedAt @map("updated_at")
+model journals {
+  id             String           @id @db.Char(36)
+  name           String
+  issn           String?          @db.VarChar(20)
+  subject        String?          @db.VarChar(150)
+  frequency      String?          @db.VarChar(50)
+  status         journals_status  @default(ACTIVE)
+  brand_id       String           @db.Char(36)
+  created_at     DateTime         @default(now()) @db.Timestamp(0)
+  updated_at     DateTime         @default(now()) @db.Timestamp(0)
+  email_contacts email_contacts[]
+  brands         brands           @relation(fields: [brand_id], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "fk_journals_brand")
 
-  // Relations
-  journal   Journal @relation(fields: [journalId], references: [id], onDelete: Cascade)
-  journalId String  @map("journal_id")
-
-  @@unique([email, journalId], name: "email_journal_unique")
-  @@index([journalId])
-  @@index([createdAt])
-  @@index([email])
-  @@index([year])
-  @@map("email_contacts")
+  @@index([brand_id], map: "idx_journals_brand_id")
+  @@index([created_at], map: "idx_journals_created_at")
+  @@index([status], map: "idx_journals_status")
 }
 
-/// Status enum for brand and journal status
-enum Status {
+enum brands_status {
+  ACTIVE
+  INACTIVE
+}
+
+enum journals_status {
   ACTIVE
   INACTIVE
 }
